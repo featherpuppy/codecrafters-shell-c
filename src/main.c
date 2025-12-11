@@ -8,16 +8,15 @@ int main(int argc, char *argv[]) {
 
   char command[100];
 
-  while(fgets(command, sizeof(command), stdin) != NULL) {
-    printf("$ ");
+  printf("$ ");
 
-    // Capture user input in 'command' variable
-    fgets(command, sizeof(command), stdin);
-    
+  while(fgets(command, sizeof(command), stdin) != NULL) {
     // Remove trailing newline character
     command[strlen(command) - 1] = '\0';
 
     printf("%s: command not found\n", command);
+
+    printf("$ ");
   }
 
   return 0;
