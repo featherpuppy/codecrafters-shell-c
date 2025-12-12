@@ -40,9 +40,9 @@ int main(int argc, char *argv[]) {
       }
     } else if (strcmp(command, "type") == 0) {
       if (args == "exit" || args == "echo" || args == "type") {
-        printf("%s is a shell builtin\n");
+        printf("%s is a shell builtin\n", args);
       } else {
-        printf("%s: not found\n");
+        printf("%s: not found\n", args);
       }
     } else {
       printf("%s: command not found\n", command);
