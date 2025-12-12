@@ -4,6 +4,9 @@
 
 #define MAX_LEN 100
 
+// Function prototypes
+void cmd_type (char *args);
+
 int main(int argc, char *argv[]) {
   // Flush after every printf
   setbuf(stdout, NULL);
@@ -19,6 +22,9 @@ int main(int argc, char *argv[]) {
     // Parse command and arguments
     char *command = strtok(input, " ");
 
+    // Get rest of input as arguments
+    char *args = strtok(NULL, "");
+
     if (command == NULL) {
       printf("$ ");
       continue;
@@ -27,12 +33,16 @@ int main(int argc, char *argv[]) {
     if (strcmp(command, "exit") == 0) {
       return 0;
     } else if (strcmp(command, "echo") == 0) {
-      // Get rest of input as arguments
-      char *args = strtok(NULL, "");
       if (args != NULL) {
         printf("%s\n", args);
       } else {
         printf("\n");
+      }
+    } else if (strcmp(command, "type") == 0) {
+      if (args == "exit" || args == "echo" || args == "type") {
+        printf("%s is a shell builtin");
+      } else {
+        printf("%s: not found");
       }
     } else {
       printf("%s: command not found\n", command);
@@ -42,3 +52,4 @@ int main(int argc, char *argv[]) {
 
   return 0;
 }
+
