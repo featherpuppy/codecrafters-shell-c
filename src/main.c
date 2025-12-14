@@ -2,13 +2,18 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 
 #define MAX_LEN 256
+
+extern char **environ;
 
 // Function prototypes
 void run_echo_cmd (char *args);
 void run_type_cmd (char *args);
 int search_path (char *name, char *result);
+int run_external_cmd(char *command, char *args);
 
 int main(int argc, char *argv[]) {
     // Flush after every printf
@@ -29,18 +34,18 @@ int main(int argc, char *argv[]) {
         char *args = strtok(NULL, "");
 
         if (command == NULL) {
-        printf("$ ");
+            printf("$ ");
         continue;
         }
 
         if (strcmp(command, "exit") == 0) {
-        return 0;
+            return 0;
         } else if (strcmp(command, "echo") == 0) {
-        run_echo_cmd(args);
+            run_echo_cmd(args);
         } else if (strcmp(command, "type") == 0) {
         run_type_cmd(args);
         } else {
-        printf("%s: command not found\n", command);
+            run_external_cmd(command, args);
         }
         printf("$ ");
     }
@@ -67,8 +72,9 @@ void run_echo_cmd (char *args) {
 // run_type_cmd - Identifies whether a command is a shell builtin
 // @args: String containing the command to check
 // 
-// Implements the 'type' command by checking if the provided command name
-// matches a known builtin. Prints whether the command is a builtin or not.
+// First, checks if the command is a shell builtin.
+// If not, searches through PATH directories for an executable file.
+// Prints the command type and location if found, otherwise prints "not found".
 void run_type_cmd (char *args) {
     // Check if command is a builtin
     if (strcmp(args, "exit") == 0 || strcmp(args, "echo") == 0 || strcmp(args, "type") == 0) {
@@ -85,7 +91,15 @@ void run_type_cmd (char *args) {
     }
 }
 
-
+// search_path - Searches for an executable in PATH directories
+// @name: Name of the executable to search for
+// @result: Buffer to store the full path if found
+//
+// Searches through all directories listed in the PATH environment variable for
+// an executable file matching the provided name. Checks both existence and 
+// executability.
+//
+// Returns: 1 if found (path stored in result), 0 if not found.
 int search_path (char *name, char *result) {
     // Get PATH environment variable
     char *path = getenv("PATH");
@@ -116,4 +130,74 @@ int search_path (char *name, char *result) {
     }
     // Not found in any PATH directory
     return 0; 
+}
+
+// run_external_cmd - Executes an external program found in PATH
+// @command: Name of the program to execute
+// @args: Full command line arguments as a single string, or NULL if none
+//
+// Searches for executable in PATH, then forks a child process to execute it
+// with the provided arguments. The parent process waits for the child to
+// complete before returning.
+//
+// Returns: 0 on success, -1 if command not found or execution fails.
+int run_external_cmd(char *command, char *args) {
+    // Search for the executable in PATH
+    char full_path[MAX_LEN];
+    if (!search_path(command, full_path)) {
+        printf("%s: command not found\n", command);
+        return -1;
+    }
+
+    // Build argument array for execve
+    // argv[0] = program name, argv[1..n] = arguments, argv[n+1] = NULL
+    char *argv[MAX_LEN];
+    int argc = 0;
+    argv[argc++] = command;
+
+    // Parse additional arguments if they exist
+    if (args != NULL) {
+        // Make a copy of args to avoid modifying the original
+        char args_copy[MAX_LEN];
+        strncpy(args_copy, args, MAX_LEN - 1);
+        args_copy[MAX_LEN - 1] = '\0';
+
+        // Split arguments by spaces into tokens
+        char *token = strtok(args_copy, " ");
+        while (token != NULL && argc < MAX_LEN - 1) {
+            argv[argc++] = token;
+            token = strtok(NULL, " ");
+        }
+    }
+    // Null-terminate the argument array (required by execve)
+    argv[argc] = NULL;
+
+    // Fork a child process
+    // Fork duplicates entire process. Parent = your shell; child = copy of your shell.
+    // After this line, both parent and child processes are running same code.
+    // Fork returns: 
+    //      In parent: child's process ID (pos number)
+    //      In child: 0
+    //      On error: -1
+    pid_t pid = fork();
+
+    if (pid < 0) {
+        // Fork failed
+        perror("fork failed");
+        return -1;
+    } else if (pid == 0) {
+        // We are in child process - execute program
+        // Replaces current process (child) with new program
+        // If execve is successful, it does not return
+        execve(full_path, argv, environ);
+
+        // Everything from here only runs if execve fails
+        perror("execve failed");
+        exit(1); // Exit child process with error
+    } else {
+        // We are in parent process - child is running external program
+        int status;
+        waitpid(pid, &status, 0);
+    }
+    return 0;
 }
