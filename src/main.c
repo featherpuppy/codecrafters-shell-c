@@ -120,6 +120,11 @@ void run_pwd_cmd(void) {
 // Changes the current working directory to the specified path using chdir.
 // If the directory change fails, prints an error message.
 void run_cd_cmd(char *args) {
+    if (strcmp(args, "~") == 0) {
+        // Change to home directory
+        args = getenv("HOME");
+    }
+
     if (chdir(args) != 0) {
         // chdir failed - directory doesn't exist or no permission
         printf("cd: %s: No such file or directory\n", args);
