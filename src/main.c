@@ -8,6 +8,7 @@
 // Function prototypes
 void run_echo_cmd (char *args);
 void run_type_cmd (char *args);
+int search_path (char *name, char *result);
 
 int main(int argc, char *argv[]) {
     // Flush after every printf
@@ -75,14 +76,19 @@ void run_type_cmd (char *args) {
         return;
     }
 
-    // If not a builtin, get PATH environment variable
-    char *path = getenv("PATH");
-
-    // If PATH doesn't exit, print command not found and exit
-    if (path == NULL) {
+    // Search for command in PATH
+    char path[MAX_LEN];
+    if (search_path(args, path)) {
+        printf("%s is %s\n", args, path);
+    } else {
         printf("%s: not found\n", args);
-        return;
     }
+}
+
+
+int search_path (char *name, char *result) {
+    // Get PATH environment variable
+    char *path = getenv("PATH");
 
     // Create copy of PATH since strtok modifies the string
     char path_copy[MAX_LEN];
@@ -91,20 +97,23 @@ void run_type_cmd (char *args) {
 
     // Find the first directory in PATH
     char *dir = strtok(path_copy, ":");
+
     // Loop through directories
     while (dir != NULL) {
         // Build the full path to the command: directory + "/" + command
         char full_path[MAX_LEN];
-        snprintf(full_path, MAX_LEN, "%s/%s", dir, args);
+        snprintf(full_path, MAX_LEN, "%s/%s", dir, name);
 
         // Check if the file exists and is executable
         if (access(full_path, X_OK) == 0) {
-            printf("%s is %s\n", args, full_path);
-            return;
+            strncpy(result, full_path, MAX_LEN - 1);
+            result[MAX_LEN - 1] = '\0';
+            // Found
+            return 1;
         }
         // Get the next directory in PATH
         dir = strtok(NULL, ":");
     }
-    // If command not found in any PATH directory
-    printf("%s: not found\n", args);
+    // Not found in any PATH directory
+    return 0; 
 }
