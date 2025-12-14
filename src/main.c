@@ -1,8 +1,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
-#define MAX_LEN 100
+#define MAX_LEN 256
 
 // Function prototypes
 void run_echo_cmd (char *args);
@@ -68,9 +69,42 @@ void run_echo_cmd (char *args) {
 // Implements the 'type' command by checking if the provided command name
 // matches a known builtin. Prints whether the command is a builtin or not.
 void run_type_cmd (char *args) {
+    // Check if command is a builtin
     if (strcmp(args, "exit") == 0 || strcmp(args, "echo") == 0 || strcmp(args, "type") == 0) {
         printf("%s is a shell builtin\n", args);
-    } else {
-        printf("%s: not found\n", args);
+        return;
     }
+
+    // If not a builtin, get PATH environment variable
+    char *path = getenv("PATH");
+
+    // If PATH doesn't exit, print command not found and exit
+    if (path == NULL) {
+        printf("%s: not found\n", args);
+        return;
+    }
+
+    // Create copy of PATH since strtok modifies the string
+    char path_copy[MAX_LEN];
+    strncpy(path_copy, path, MAX_LEN - 1);
+    path_copy[MAX_LEN - 1] = '\0';
+
+    // Find the first directory in PATH
+    char *dir = strtok(path_copy, ":");
+    // Loop through directories
+    while (dir != NULL) {
+        // Build the full path to the command: directory + "/" + command
+        char full_path[MAX_LEN];
+        snprintf(full_path, MAX_LEN, "%s/%s", dir, args);
+
+        // Check if the file exists and is executable
+        if (access(full_path, X_OK) == 0) {
+            printf("%s is %s\n", args, full_path);
+            return;
+        }
+        // Get the next directory in PATH
+        dir = strtok(NULL, ":");
+    }
+    // If command not found in any PATH directory
+    printf("%s: not found\n", args);
 }
