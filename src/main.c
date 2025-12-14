@@ -10,9 +10,11 @@
 extern char **environ;
 
 // Function prototypes
-void run_echo_cmd (char *args);
-void run_type_cmd (char *args);
-int search_path (char *name, char *result);
+void run_echo_cmd(char *args);
+void run_type_cmd(char *args);
+void run_pwd_cmd(void);
+int is_builtin(char *command);
+int search_path(char *name, char *result);
 int run_external_cmd(char *command, char *args);
 
 int main(int argc, char *argv[]) {
@@ -43,7 +45,9 @@ int main(int argc, char *argv[]) {
         } else if (strcmp(command, "echo") == 0) {
             run_echo_cmd(args);
         } else if (strcmp(command, "type") == 0) {
-        run_type_cmd(args);
+            run_type_cmd(args);
+        } else if (strcmp(command, "pwd") == 0) {
+            run_pwd_cmd();
         } else {
             run_external_cmd(command, args);
         }
@@ -77,18 +81,47 @@ void run_echo_cmd (char *args) {
 // Prints the command type and location if found, otherwise prints "not found".
 void run_type_cmd (char *args) {
     // Check if command is a builtin
-    if (strcmp(args, "exit") == 0 || strcmp(args, "echo") == 0 || strcmp(args, "type") == 0) {
+    if (is_builtin(args)) {
         printf("%s is a shell builtin\n", args);
         return;
     }
 
     // Search for command in PATH
     char path[MAX_LEN];
-    if (search_path(args, path)) {
+    if(search_path(args, path)) {
         printf("%s is %s\n", args, path);
     } else {
         printf("%s: not found\n", args);
     }
+}
+
+// run_pwd_cmd - Prints the current working directory to stdout
+//
+// Retrieves the current working directory using getcwd and prints it.
+// If retrieval fails, prints an error message.
+void run_pwd_cmd(void) {
+    char cwd[MAX_LEN];
+
+    // Get current working directory
+    // getcwd returns pointer to cwd on success, NULL on failure
+    if (getcwd(cwd, MAX_LEN) != NULL) {
+        printf("%s\n", cwd);
+    } else {
+        perror("pwd failed");
+    }
+}
+
+// is_builtin - Checks if a command is a shell builtin
+// @command: Name of the command to check
+//
+// Checks if the provided command matches any of the defined shell builtins.
+//
+// Returns: 1 if command is a builtin, 0 otherwise
+int is_builtin(char *command) {
+    return (strcmp(command, "exit") == 0 ||
+            strcmp(command, "echo") == 0 ||
+            strcmp(command, "type") == 0 ||
+            strcmp(command, "pwd") == 0);
 }
 
 // search_path - Searches for an executable in PATH directories
