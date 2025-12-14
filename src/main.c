@@ -13,6 +13,7 @@ extern char **environ;
 void run_echo_cmd(char *args);
 void run_type_cmd(char *args);
 void run_pwd_cmd(void);
+void run_cd_cmd(char *args);
 int is_builtin(char *command);
 int search_path(char *name, char *result);
 int run_external_cmd(char *command, char *args);
@@ -48,6 +49,8 @@ int main(int argc, char *argv[]) {
             run_type_cmd(args);
         } else if (strcmp(command, "pwd") == 0) {
             run_pwd_cmd();
+        } else if (strcmp(command, "cd") == 0) {
+            run_cd_cmd(args);
         } else {
             run_external_cmd(command, args);
         }
@@ -111,6 +114,19 @@ void run_pwd_cmd(void) {
     }
 }
 
+// run_cd_cmd - Changes the current working directory
+// @args: Path to change to
+//
+// Changes the current working directory to the specified path using chdir.
+// If the directory change fails, prints an error message.
+void run_cd_cmd(char *args) {
+    if (chdir(args) != 0) {
+        // chdir failed - directory doesn't exist or no permission
+        printf("cd: %s: No such file or directory\n", args);
+    }
+    // If chdir succeeds, it returns 0 and we do nothing further
+}
+
 // is_builtin - Checks if a command is a shell builtin
 // @command: Name of the command to check
 //
@@ -121,7 +137,8 @@ int is_builtin(char *command) {
     return (strcmp(command, "exit") == 0 ||
             strcmp(command, "echo") == 0 ||
             strcmp(command, "type") == 0 ||
-            strcmp(command, "pwd") == 0);
+            strcmp(command, "pwd") == 0 ||
+            strcmp(command, "cd") == 0);
 }
 
 // search_path - Searches for an executable in PATH directories
