@@ -10,6 +10,7 @@
 extern char **environ;
 
 // Function prototypes
+char *parse_arguments(char *input);
 void run_echo_cmd(char *args);
 void run_type_cmd(char *args);
 void run_pwd_cmd(void);
@@ -33,13 +34,10 @@ int main(int argc, char *argv[]) {
         // Parse command and arguments
         char *command = strtok(input, " ");
 
-        // Get rest of input as arguments
-        char *args = strtok(NULL, "");
+        // // Get rest of input as arguments
+        // char *args = strtok(NULL, "");
 
-        if (command == NULL) {
-            printf("$ ");
-        continue;
-        }
+        char *args = parse_arguments(input);
 
         if (strcmp(command, "exit") == 0) {
             return 0;
@@ -61,6 +59,38 @@ int main(int argc, char *argv[]) {
 }
 
 // Functions
+
+char *parse_arguments(char *input) {
+    int in_quotes = 0;
+    int arg_pos = 0;
+    int current_arg_pos;
+    char current_arg[MAX_LEN];
+    char *args[MAX_LEN];
+
+    for (int i = 0; i < strlen(input); i++) {
+        if (input[i] == '\'') {
+            if (in_quotes == 0) {
+                in_quotes = 1;
+            } else {
+                in_quotes = 0;
+            }
+        } else if (input[i] == ' ' && in_quotes == 0) {
+            current_arg[current_arg_pos] = '\0';
+            strcpy(args[arg_pos], current_arg);
+            arg_pos++;
+            current_arg_pos = 0;
+        } else {
+            current_arg[current_arg_pos] = input[i];
+            current_arg_pos++;
+        }
+    }
+    if (current_arg_pos > 0) {
+        current_arg[current_arg_pos] = '\0';
+        strcpy(args[arg_pos], current_arg);
+    }
+
+    return args;
+}
 
 // run_echo_cmd - prints the arguments to stdout
 // @args: String containing the text to echo, or NULL for empty line
@@ -117,6 +147,7 @@ void run_pwd_cmd(void) {
 // run_cd_cmd - Changes the current working directory
 // @args: Path to change to
 //
+// First, checks if args is "~" to change to home directory.
 // Changes the current working directory to the specified path using chdir.
 // If the directory change fails, prints an error message.
 void run_cd_cmd(char *args) {
