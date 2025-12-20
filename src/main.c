@@ -10,7 +10,7 @@
 extern char **environ;
 
 // Function prototypes
-char *parse_arguments(char *input);
+void parse_arguments(char *input, char **argv, int *argc);
 void run_echo_cmd(char *args);
 void run_type_cmd(char *args);
 void run_pwd_cmd(void);
@@ -35,22 +35,22 @@ int main(int argc, char *argv[]) {
         char *command = strtok(input, " ");
 
         // // Get rest of input as arguments
-        // char *args = strtok(NULL, "");
-
-        char *args = parse_arguments(input);
+        char *argv[MAX_LEN];
+        int argc;
+        parse_arguments(input, argv, &argc);
 
         if (strcmp(command, "exit") == 0) {
             return 0;
         } else if (strcmp(command, "echo") == 0) {
-            run_echo_cmd(args);
+            run_echo_cmd(argv);
         } else if (strcmp(command, "type") == 0) {
-            run_type_cmd(args);
+            run_type_cmd(argv);
         } else if (strcmp(command, "pwd") == 0) {
             run_pwd_cmd();
         } else if (strcmp(command, "cd") == 0) {
-            run_cd_cmd(args);
+            run_cd_cmd(argv);
         } else {
-            run_external_cmd(command, args);
+            run_external_cmd(command, argv);
         }
         printf("$ ");
     }
@@ -60,36 +60,51 @@ int main(int argc, char *argv[]) {
 
 // Functions
 
-char *parse_arguments(char *input) {
+// parse_arguments - Parses input string handling quotes
+// @input: The input string to parse
+// @argv: Array to store parsed arguments (must be pre-allocated)
+// @argv: Pointer to store the number of arguments found
+//
+// Handles quotes by treating quoted content as single arguments.
+// Preserves space within quotes and concatenates quoted strings.
+void parse_arguments(char *input, char **argv, int *argc) {
     int in_quotes = 0;
     int arg_pos = 0;
     int current_arg_pos;
     char current_arg[MAX_LEN];
-    char *args[MAX_LEN];
 
     for (int i = 0; i < strlen(input); i++) {
         if (input[i] == '\'') {
+            // Toggle quote state
             if (in_quotes == 0) {
                 in_quotes = 1;
             } else {
                 in_quotes = 0;
             }
         } else if (input[i] == ' ' && in_quotes == 0) {
-            current_arg[current_arg_pos] = '\0';
-            strcpy(args[arg_pos], current_arg);
-            arg_pos++;
-            current_arg_pos = 0;
+            // Space outside quotes; finish current argument
+            if (current_arg_pos > 0) {
+                current_arg[current_arg_pos] = '\0';
+                argv[arg_pos] = strdup(current_arg); // Allocate and copy
+                arg_pos++;
+                current_arg_pos = 0;
+            }
         } else {
+            // Regular character; add to current argument
             current_arg[current_arg_pos] = input[i];
             current_arg_pos++;
         }
     }
+
+    // Save last argument, if there is one
     if (current_arg_pos > 0) {
         current_arg[current_arg_pos] = '\0';
-        strcpy(args[arg_pos], current_arg);
+        argv[arg_pos] = strdup(current_arg);
+        arg_pos++;
     }
 
-    return args;
+    argv[arg_pos] = NULL;   // NULL-terminate the argv array
+    *argc = arg_pos;    // Store the count
 }
 
 // run_echo_cmd - prints the arguments to stdout
