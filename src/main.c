@@ -11,13 +11,14 @@ extern char **environ;
 
 // Function prototypes
 void parse_arguments(char *input, char **argv, int *argc);
-void run_echo_cmd(char **argv);
-void run_type_cmd(char **argv);
+void run_echo_cmd (char **argv, int argc);
+void run_type_cmd(char *argv);
 void run_pwd_cmd(void);
-void run_cd_cmd(char **argv);
+void run_cd_cmd(char *argv);
+int run_external_cmd(char *command, char **argv);
 int is_builtin(char *command);
 int search_path(char *name, char *result);
-int run_external_cmd(char *command, char **argv);
+
 
 int main(int argc, char *argv[]) {
     // Flush after every printf
@@ -30,25 +31,23 @@ int main(int argc, char *argv[]) {
     while(fgets(input, MAX_LEN, stdin) != NULL) {
         // Remove trailing newline character
         input[strlen(input) - 1] = '\0';
-        
-        // Parse command and arguments
-        char *command = strtok(input, " ");
 
-        // // Get rest of input as arguments
+        // Get rest of input as arguments
         char *argv[MAX_LEN];
         int argc;
         parse_arguments(input, argv, &argc);
+        char *command = argv[0];
 
         if (strcmp(command, "exit") == 0) {
             return 0;
         } else if (strcmp(command, "echo") == 0) {
-            run_echo_cmd(argv);
+            run_echo_cmd(argv, argc);
         } else if (strcmp(command, "type") == 0) {
-            run_type_cmd(argv);
+            run_type_cmd(argv[1]);
         } else if (strcmp(command, "pwd") == 0) {
             run_pwd_cmd();
         } else if (strcmp(command, "cd") == 0) {
-            run_cd_cmd(argv);
+            run_cd_cmd(argv[1]);
         } else {
             run_external_cmd(command, argv);
         }
@@ -108,26 +107,30 @@ void parse_arguments(char *input, char **argv, int *argc) {
 }
 
 // run_echo_cmd - prints the arguments to stdout
-// @args: String containing the text to echo, or NULL for empty line
+// @argv: Array of strings containing the arguments to echo.
+// @argc: Number of strings in the array of arguments.
 //
 // Implements the 'echo' command by printing the provided arguments to standard
 // output followed by a newline. If no arguments are provided, it prints an
 // empty line.
-void run_echo_cmd (char **argv) {
-    if (argv != NULL) {
-        printf("%s\n", argv);
-    } else {
-        printf("\n");
+void run_echo_cmd (char **argv, int argc) {
+    // argv[0] is echo; argv[1], argv[2], etc are arguments
+    for (int i = 1; i < argc; i++) {
+        printf("%s", argv[i]);
+        if (i < argc - 1) {
+            printf(" ");
+        }
     }
+    printf("\n");
 }
 
 // run_type_cmd - Identifies whether a command is a shell builtin
-// @args: String containing the command to check
+// @argv: String containing the command to check
 // 
 // First, checks if the command is a shell builtin.
 // If not, searches through PATH directories for an executable file.
 // Prints the command type and location if found, otherwise prints "not found".
-void run_type_cmd (char **argv) {
+void run_type_cmd (char *argv) {
     // Check if command is a builtin
     if (is_builtin(argv)) {
         printf("%s is a shell builtin\n", argv);
@@ -160,12 +163,12 @@ void run_pwd_cmd(void) {
 }
 
 // run_cd_cmd - Changes the current working directory
-// @args: Path to change to
+// @argv: Path to change to
 //
 // First, checks if args is "~" to change to home directory.
 // Changes the current working directory to the specified path using chdir.
 // If the directory change fails, prints an error message.
-void run_cd_cmd(char **argv) {
+void run_cd_cmd(char *argv) {
     if (strcmp(argv, "~") == 0) {
         // Change to home directory
         argv = getenv("HOME");
@@ -176,6 +179,53 @@ void run_cd_cmd(char **argv) {
         printf("cd: %s: No such file or directory\n", argv);
     }
     // If chdir succeeds, it returns 0 and we do nothing further
+}
+
+// run_external_cmd - Executes an external program found in PATH
+// @command: Name of the program to execute
+// @argv: Array of command line arguments as strings
+//
+// Searches for executable in PATH, then forks a child process to execute it
+// with the provided arguments. The parent process waits for the child to
+// complete before returning.
+//
+// Returns: 0 on success, -1 if command not found or execution fails.
+int run_external_cmd(char *command, char **argv) {
+    // Search for the executable in PATH
+    char full_path[MAX_LEN];
+    if (!search_path(command, full_path)) {
+        printf("%s: command not found\n", command);
+        return -1;
+    }
+
+    // Fork a child process
+    // Fork duplicates entire process. Parent = your shell; child = copy of your shell.
+    // After this line, both parent and child processes are running same code.
+    // Fork returns: 
+    //      In parent: child's process ID (pos number)
+    //      In child: 0
+    //      On error: -1
+    pid_t pid = fork();
+
+    if (pid < 0) {
+        // Fork failed
+        perror("fork failed");
+        return -1;
+    } else if (pid == 0) {
+        // We are in child process - execute program
+        // Replaces current process (child) with new program
+        // If execve is successful, it does not return
+        execve(full_path, argv, environ);
+
+        // Everything from here only runs if execve fails
+        perror("execve failed");
+        exit(1); // Exit child process with error
+    } else {
+        // We are in parent process - child is running external program
+        int status;
+        waitpid(pid, &status, 0);
+    }
+    return 0;
 }
 
 // is_builtin - Checks if a command is a shell builtin
@@ -233,72 +283,3 @@ int search_path (char *name, char *result) {
     return 0; 
 }
 
-// run_external_cmd - Executes an external program found in PATH
-// @command: Name of the program to execute
-// @args: Full command line arguments as a single string, or NULL if none
-//
-// Searches for executable in PATH, then forks a child process to execute it
-// with the provided arguments. The parent process waits for the child to
-// complete before returning.
-//
-// Returns: 0 on success, -1 if command not found or execution fails.
-int run_external_cmd(char *command, char **argv) {
-    // Search for the executable in PATH
-    char full_path[MAX_LEN];
-    if (!search_path(command, full_path)) {
-        printf("%s: command not found\n", command);
-        return -1;
-    }
-
-    // Build argument array for execve
-    // argv[0] = program name, argv[1..n] = arguments, argv[n+1] = NULL
-    char *argv[MAX_LEN];
-    int argc = 0;
-    argv[argc++] = command;
-
-    // Parse additional arguments if they exist
-    if (argv != NULL) {
-        // Make a copy of args to avoid modifying the original
-        char argv_copy[MAX_LEN];
-        strncpy(argv_copy, argv, MAX_LEN - 1);
-        argv_copy[MAX_LEN - 1] = '\0';
-
-        // Split arguments by spaces into tokens
-        char *token = strtok(argv_copy, " ");
-        while (token != NULL && argc < MAX_LEN - 1) {
-            argv[argc++] = token;
-            token = strtok(NULL, " ");
-        }
-    }
-    // Null-terminate the argument array (required by execve)
-    argv[argc] = NULL;
-
-    // Fork a child process
-    // Fork duplicates entire process. Parent = your shell; child = copy of your shell.
-    // After this line, both parent and child processes are running same code.
-    // Fork returns: 
-    //      In parent: child's process ID (pos number)
-    //      In child: 0
-    //      On error: -1
-    pid_t pid = fork();
-
-    if (pid < 0) {
-        // Fork failed
-        perror("fork failed");
-        return -1;
-    } else if (pid == 0) {
-        // We are in child process - execute program
-        // Replaces current process (child) with new program
-        // If execve is successful, it does not return
-        execve(full_path, argv, environ);
-
-        // Everything from here only runs if execve fails
-        perror("execve failed");
-        exit(1); // Exit child process with error
-    } else {
-        // We are in parent process - child is running external program
-        int status;
-        waitpid(pid, &status, 0);
-    }
-    return 0;
-}
