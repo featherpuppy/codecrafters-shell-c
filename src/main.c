@@ -11,13 +11,13 @@ extern char **environ;
 
 // Function prototypes
 void parse_arguments(char *input, char **argv, int *argc);
-void run_echo_cmd(char *args);
-void run_type_cmd(char *args);
+void run_echo_cmd(char **argv);
+void run_type_cmd(char **argv);
 void run_pwd_cmd(void);
-void run_cd_cmd(char *args);
+void run_cd_cmd(char **argv);
 int is_builtin(char *command);
 int search_path(char *name, char *result);
-int run_external_cmd(char *command, char *args);
+int run_external_cmd(char *command, char **argv);
 
 int main(int argc, char *argv[]) {
     // Flush after every printf
@@ -113,9 +113,9 @@ void parse_arguments(char *input, char **argv, int *argc) {
 // Implements the 'echo' command by printing the provided arguments to standard
 // output followed by a newline. If no arguments are provided, it prints an
 // empty line.
-void run_echo_cmd (char *args) {
-    if (args != NULL) {
-        printf("%s\n", args);
+void run_echo_cmd (char **argv) {
+    if (argv != NULL) {
+        printf("%s\n", argv);
     } else {
         printf("\n");
     }
@@ -127,19 +127,19 @@ void run_echo_cmd (char *args) {
 // First, checks if the command is a shell builtin.
 // If not, searches through PATH directories for an executable file.
 // Prints the command type and location if found, otherwise prints "not found".
-void run_type_cmd (char *args) {
+void run_type_cmd (char **argv) {
     // Check if command is a builtin
-    if (is_builtin(args)) {
-        printf("%s is a shell builtin\n", args);
+    if (is_builtin(argv)) {
+        printf("%s is a shell builtin\n", argv);
         return;
     }
 
     // Search for command in PATH
     char path[MAX_LEN];
-    if(search_path(args, path)) {
-        printf("%s is %s\n", args, path);
+    if(search_path(argv, path)) {
+        printf("%s is %s\n", argv, path);
     } else {
-        printf("%s: not found\n", args);
+        printf("%s: not found\n", argv);
     }
 }
 
@@ -165,15 +165,15 @@ void run_pwd_cmd(void) {
 // First, checks if args is "~" to change to home directory.
 // Changes the current working directory to the specified path using chdir.
 // If the directory change fails, prints an error message.
-void run_cd_cmd(char *args) {
-    if (strcmp(args, "~") == 0) {
+void run_cd_cmd(char **argv) {
+    if (strcmp(argv, "~") == 0) {
         // Change to home directory
-        args = getenv("HOME");
+        argv = getenv("HOME");
     }
 
-    if (chdir(args) != 0) {
+    if (chdir(argv) != 0) {
         // chdir failed - directory doesn't exist or no permission
-        printf("cd: %s: No such file or directory\n", args);
+        printf("cd: %s: No such file or directory\n", argv);
     }
     // If chdir succeeds, it returns 0 and we do nothing further
 }
@@ -242,7 +242,7 @@ int search_path (char *name, char *result) {
 // complete before returning.
 //
 // Returns: 0 on success, -1 if command not found or execution fails.
-int run_external_cmd(char *command, char *args) {
+int run_external_cmd(char *command, char **argv) {
     // Search for the executable in PATH
     char full_path[MAX_LEN];
     if (!search_path(command, full_path)) {
@@ -257,14 +257,14 @@ int run_external_cmd(char *command, char *args) {
     argv[argc++] = command;
 
     // Parse additional arguments if they exist
-    if (args != NULL) {
+    if (argv != NULL) {
         // Make a copy of args to avoid modifying the original
-        char args_copy[MAX_LEN];
-        strncpy(args_copy, args, MAX_LEN - 1);
-        args_copy[MAX_LEN - 1] = '\0';
+        char argv_copy[MAX_LEN];
+        strncpy(argv_copy, argv, MAX_LEN - 1);
+        argv_copy[MAX_LEN - 1] = '\0';
 
         // Split arguments by spaces into tokens
-        char *token = strtok(args_copy, " ");
+        char *token = strtok(argv_copy, " ");
         while (token != NULL && argc < MAX_LEN - 1) {
             argv[argc++] = token;
             token = strtok(NULL, " ");
