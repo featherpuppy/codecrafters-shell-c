@@ -69,7 +69,7 @@ int main(int argc, char *argv[]) {
 void parse_arguments(char *input, char **argv, int *argc) {
     int in_quotes = 0;
     int arg_pos = 0;
-    int current_arg_pos;
+    int current_arg_pos = 0;
     char current_arg[MAX_LEN];
 
     for (int i = 0; i < strlen(input); i++) {
